@@ -1,14 +1,27 @@
+from typing import Optional
+
 from google.adk.agents import Agent
+from google.adk.agents.callback_context import CallbackContext
 from google.adk.models.lite_llm import LiteLlm
+from google.genai import types
 
 
 from ...schemas import Story
 
 model = LiteLlm(model="openai/gpt-5.4-mini")
 
+
+def _before_story_writer(
+    callback_context: CallbackContext,
+) -> Optional[types.Content]:
+    print("스토리 작성 중...")
+    return None
+
+
 story_writer_agent = Agent(
     name="StoryWriterAgent",
     model=model,
+    before_agent_callback=_before_story_writer,
     description=(
         "테마와 키워드를 입력받아 5페이지 분량의 어린이 동화 본문을 작성하는 에이전트. "
         "각 페이지마다 본문 텍스트와 일러스트 생성을 위한 시각 설명(visual_description)을 "
@@ -74,5 +87,5 @@ story_writer_agent = Agent(
     7. Story 스키마에 맞춰 출력합니다.
     """,
     output_schema=Story,
-    output_key="story_agent_output",
+    output_key="story_writer_agent_output",
 )

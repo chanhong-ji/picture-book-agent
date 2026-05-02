@@ -1,23 +1,42 @@
-from google.adk.agents import Agent, SequentialAgent
+from google.adk.agents import Agent, SequentialAgent, ParallelAgent
 from google.adk.models.lite_llm import LiteLlm
 
+from picture_book_maker.constants import TOTAL_PAGES
+
+
 from .sub_agents.story_writer_agent.agent import story_writer_agent
-from .sub_agents.illustrator_agent.agent import illustrator_agent
+from .sub_agents.illustrator_agent.agent import create_illustrator_agent
+from .sub_agents.finalizer_agent.agent import finalizer_agent
 
 model = LiteLlm(model="openai/gpt-5.4-mini")
+
+parallel_illustrator_agent = ParallelAgent(
+    name="ParallelIllustratorAgent",
+    description=(
+        f"동화책의 {TOTAL_PAGES}개 페이지에 대한 일러스트를 병렬로 생성하는 워크플로우. "
+        f"각 페이지마다 IllustratorAgent_1 ~ IllustratorAgent_{TOTAL_PAGES}가 동시에 실행되며, "
+        "각 에이전트는 state['story_writer_agent_output']을 읽어 자신이 담당하는 페이지의 "
+        "이미지를 생성하고 PNG 아티팩트로 저장한 뒤, 결과를 "
+        f"state['illustrator_agent_output_1'] ~ state['illustrator_agent_output_{TOTAL_PAGES}']에 기록한다."
+    ),
+    sub_agents=[
+        create_illustrator_agent(page_number=i) for i in range(1, TOTAL_PAGES + 1)
+    ],
+)
 
 sequential_agent = SequentialAgent(
     name="PictureBookAgent",
     description=(
         "사용자가 제공한 테마(theme)와 키워드(keywords)를 바탕으로 "
-        "5페이지 분량의 어린이 동화책을 제작하는 워크플로우. "
+        f"{TOTAL_PAGES}페이지 분량의 어린이 동화책을 제작하는 워크플로우. "
         "동화 본문 작성과 페이지별 일러스트 생성을 순차적으로 수행하며, "
-        "최종 결과물은 본문 텍스트와 PNG 이미지가 포함된 5개의 페이지로 구성된다. "
+        f"최종 결과물은 본문 텍스트와 PNG 이미지가 포함된 {TOTAL_PAGES}개의 페이지로 구성된다. "
         "테마와 키워드가 모두 수집된 후에 호출해야 한다."
     ),
     sub_agents=[
         story_writer_agent,
-        illustrator_agent,
+        parallel_illustrator_agent,
+        finalizer_agent,
     ],
 )
 
